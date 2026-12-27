@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admissions desk</title>
+<style>body{font:16px/1.5 system-ui;max-width:52rem;margin:auto;padding:1rem;background:#f5f7f6;color:#17302a}h1,h2{font-family:Georgia,serif}h2{border-top:3px solid #17604e;padding-top:.5rem;margin-top:2rem}input,select,button{font:inherit;padding:.5rem;margin:.25rem 0;max-width:100%;box-sizing:border-box}button{background:#17604e;color:#fff;border:0;border-radius:4px}.msg{white-space:pre-wrap;background:#fff;padding:.5rem;margin:.3rem 0}</style>
+{% set t %}<input type="hidden" name="csrf" value="{{session.csrf}}">{% endset %}
+<h1>Admissions desk</h1>
+{% for m in get_flashed_messages() %}<p class="msg" role="status">{{m}}</p>{% endfor %}
+{% if not u %}<form method="post" action="/auth">{{t}}<input name="email" type="email" placeholder="Email" required> <input name="password" type="password" placeholder="Password" required> <button name="mode" value="login">Log in</button> <button name="mode" value="register">Register as student</button></form>
+{% else %}<form method="post" action="/logout">{{t}}{{u.email}} <button>Log out</button></form>
+{% if u.role=='student' %}
+<h2>Your application: {{(a.status or 'not started').replace('_',' ')}}</h2>
+<form method="post" action="/save">{{t}}<input name="full_name" placeholder="Full name" value="{{a.full_name or ''}}">
+<select name="course_id"><option value="">Choose a course</option>{% for c in courses %}<option value="{{c.id}}" {{'selected' if c.id==a.course_id}}>{{c.name}}</option>{% endfor %}</select>
+<input name="percentage" type="number" step="any" placeholder="Aggregate %" value="{{a.percentage if a.percentage is not none}}"><input name="maths" type="number" step="any" placeholder="Maths %" value="{{a.maths if a.maths is not none}}">
+<label>Date of birth <input name="dob" type="date" value="{{a.dob or ''}}"></label> <button>Save progress</button></form>
+{% if elig %}<p>Preliminary check: {{'meets' if elig.eligible else 'does not meet'}} criteria. {{elig.reasons|join('; ')}}</p>{% endif %}
+<h2>Documents</h2>{% for d in docs %}<p>{{d.kind}}: {{d.note}}</p>{% endfor %}
+<form method="post" action="/upload" enctype="multipart/form-data">{{t}}<select name="kind"><option value="marksheet">Marksheet</option><option value="id_proof">ID proof</option></select><input type="file" name="file" required><button>Upload document</button></form>
+<form method="post" action="/submit">{{t}}<button>Submit application</button></form>
+<h2 id="chat">Ask the assistant</h2>{% for c in chats %}<div class="msg"><b>{{c.role}}{% if c.role=='assistant' %} ({{c.agent}}){% endif %}:</b> {{c.message}}</div>{% endfor %}
+<form method="post" action="/chat">{{t}}<input name="message" placeholder="Am I eligible?" required> <button>Send</button></form>
+<h2>Notifications</h2>{% for n in notes %}<p>{{n.at}} UTC: {{n.message}}</p>{% else %}<p>No notifications yet.</p>{% endfor %}
+{% else %}
+<h2>Applications</h2>{% for a in apps %}<div class="msg"><b>#{{a.id}} {{a.status}}</b><br>{{a.summary}}{% if a.elig %}<br>{{a.elig.reasons|join('; ')}}{% endif %}
+{% for d in a.docs %}<br><a href="/document/{{d.id}}">{{d.kind}}</a>: {{d.result}}. {{d.note}}{% endfor %}
+{% if a.status in ['submitted','under_review'] %}<form method="post" action="/decide/{{a.id}}">{{t}}<input name="remark" placeholder="Remark" required> <button name="action" value="under_review">Mark under review</button> <button name="action" value="documents_requested">Request documents</button> <button name="action" value="approved">Approve</button> <button name="action" value="rejected">Reject</button></form>{% endif %}</div>{% else %}<p>No applications yet.</p>{% endfor %}
+<h2>Agent activity and errors</h2>{% for l in logs %}<div>{{l.at}} UTC, {{l.agent}}: {{l.event}}</div>{% endfor %}
+{% endif %}{% endif %}</html>
